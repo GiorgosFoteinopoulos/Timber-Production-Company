@@ -1,0 +1,331 @@
+@startuml class_diagram
+title Timber Company System — Class Diagram
+
+skinparam classAttributeIconSize 0
+skinparam classFontStyle bold
+skinparam packageStyle rectangle
+skinparam linetype ortho
+
+' ─────────────────────────────────────────────
+' ENUMS
+' ─────────────────────────────────────────────
+package enums {
+    enum JobStatus {
+        PENDING
+        HARVESTING
+        PROCESSING
+        QUALITY_CHECK
+        DISPATCHED
+        DELIVERED
+        CANCELLED
+    }
+}
+
+' ─────────────────────────────────────────────
+' EXCEPTIONS
+' ─────────────────────────────────────────────
+package exceptions {
+    class EmptyRequestException
+    class InsufficientStockException
+    class InvalidLoginException
+    class JobNotFoundException
+    class CertificationExpiredException
+
+    EmptyRequestException        --|> Exception
+    InsufficientStockException   --|> Exception
+    InvalidLoginException        --|> Exception
+    JobNotFoundException          --|> Exception
+    CertificationExpiredException --|> Exception
+}
+
+' ─────────────────────────────────────────────
+' INTERFACES
+' ─────────────────────────────────────────────
+package interfaces {
+
+    interface CuttingStrategy {
+        + calculateCuttingCost(lines : List<OrderLine>) : double
+        + getMethodName() : String
+    }
+
+    interface TransportStrategy {
+        + calculateTransportCost(lines : List<OrderLine>) : double
+        + getCarrierName() : String
+    }
+
+    interface JobObserver {
+        + onJobUpdated(job : ProductionJob) : void
+    }
+}
+
+' ─────────────────────────────────────────────
+' MODELS
+' ─────────────────────────────────────────────
+package models {
+
+    ' ── User hierarchy ──────────────────────
+    abstract class User {
+        - userId : int
+        - username : String
+        - password : String
+        - fullName : String
+        + login(username : String, password : String) : boolean
+        + getUserId() : int
+        + getUsername() : String
+        + getFullName() : String
+        + {abstract} getRole() : String
+    }
+
+    class ForestWorker {
+        - crewCode : String
+        - requestList : List<OrderLine>
+        - jobHistory : List<ProductionJob>
+        + addToRequest(product : TimberProduct, qty : int) : void
+        + removeFromRequest(productId : int) : boolean
+        + clearRequest() : void
+        + addJob(job : ProductionJob) : void
+        + getRequestTotal() : double
+        + isRequestEmpty() : boolean
+        + getCrewCode() : String
+        + getRequestList() : List<OrderLine>
+        + getJobHistory() : List<ProductionJob>
+        + getRole() : String
+    }
+
+    class Mill {
+        - millName : String
+        - location : String
+        - catalogue : Catalogue
+        + listProduct(product : TimberProduct) : void
+        + removeProduct(productId : int) : boolean
+        + getCatalogue() : Catalogue
+        + getMillName() : String
+        + getLocation() : String
+        + getRole() : String
+    }
+
+    class Admin {
+        - allJobs : List<ProductionJob>
+        - allUsers : List<User>
+        - logger : OperationsLogger
+        + viewAllJobs() : void
+        + cancelJob(jobId : int) : void
+        + generateReport() : String
+        + getLogger() : OperationsLogger
+        + getRole() : String
+    }
+
+    ' ── Product hierarchy ───────────────────
+    abstract class TimberProduct {
+        - productId : int
+        - name : String
+        - price : double
+        - stockQuantity : int
+        - mill : Mill
+        - woodSpecies : String
+        - certificationCode : String
+        + reduceStock(qty : int) : void
+        + isAvailable() : boolean
+        + getProductId() : int
+        + getName() : String
+        + getPrice() : double
+        + getStockQuantity() : int
+        + getMill() : Mill
+        + getWoodSpecies() : String
+        + getCertificationCode() : String
+        + {abstract} getCategory() : String
+    }
+
+    class RawLog {
+        - lengthMeters : double
+        - diameterCm : double
+        - harvestZone : String
+        + getVolumeCubicMeters() : double
+        + getLengthMeters() : double
+        + getDiameterCm() : double
+        + getHarvestZone() : String
+        + getCategory() : String
+    }
+
+    class ProcessedLumber {
+        - dimensions : String
+        - finish : String
+        - kilnDried : boolean
+        + getDimensions() : String
+        + getFinish() : String
+        + isKilnDried() : boolean
+        + getCategory() : String
+    }
+
+    class EngineeredPanel {
+        - layerCount : int
+        - bondType : String
+        - thicknessMm : double
+        + getLayerCount() : int
+        + getBondType() : String
+        + getThicknessMm() : double
+        + getCategory() : String
+    }
+
+    ' ── Supporting models ───────────────────
+    class Catalogue {
+        - products : List<TimberProduct>
+        + addProduct(product : TimberProduct) : void
+        + removeProduct(productId : int) : boolean
+        + findById(productId : int) : TimberProduct
+        + filter(predicate : Predicate) : List<TimberProduct>
+        + getAll() : List<TimberProduct>
+        + isEmpty() : boolean
+    }
+
+    class OrderLine {
+        - product : TimberProduct
+        - quantity : int
+        - lineTotal : double
+        + getProduct() : TimberProduct
+        + getQuantity() : int
+        + getLineTotal() : double
+    }
+
+    class ProductionJob {
+        - jobId : int
+        - worker : ForestWorker
+        - lines : List<OrderLine>
+        - status : JobStatus
+        - cuttingStrategy : CuttingStrategy
+        - transportStrategy : TransportStrategy
+        - observers : List<JobObserver>
+        - productCost : double
+        - cuttingCost : double
+        - transportCost : double
+        - totalCost : double
+        + checkout() : void
+        + updateStatus(status : JobStatus) : void
+        + cancel() : void
+        + dispatch() : void
+        + deliver() : void
+        + addObserver(observer : JobObserver) : void
+        + getJobId() : int
+        + getWorker() : ForestWorker
+        + getStatus() : JobStatus
+        + getTotalCost() : double
+    }
+
+    class OperationsLogger {
+        - log : List<String>
+        + onJobUpdated(job : ProductionJob) : void
+        + printAllLogs() : void
+        + getLog() : List<String>
+    }
+
+    class SMSNotification {
+        - phoneNumber : String
+        + onJobUpdated(job : ProductionJob) : void
+        + getPhoneNumber() : String
+    }
+
+    ' ── Cutting strategies ──────────────────
+    class SelectiveCutting {
+        - RATE : double = 0.15
+        + calculateCuttingCost(lines : List<OrderLine>) : double
+        + getMethodName() : String
+    }
+
+    class ClearCutting {
+        - FLAT_PER_LINE : double = 50.0
+        - PER_UNIT : double = 5.0
+        + calculateCuttingCost(lines : List<OrderLine>) : double
+        + getMethodName() : String
+    }
+
+    class SanitationCutting {
+        - PER_UNIT : double = 20.0
+        - MINIMUM : double = 100.0
+        + calculateCuttingCost(lines : List<OrderLine>) : double
+        + getMethodName() : String
+    }
+
+    ' ── Transport strategies ─────────────────
+    class TruckTransport {
+        - PER_UNIT : double = 8.0
+        + calculateTransportCost(lines : List<OrderLine>) : double
+        + getCarrierName() : String
+    }
+
+    class RailTransport {
+        - FLAT_FEE : double = 200.0
+        - PER_UNIT : double = 3.0
+        + calculateTransportCost(lines : List<OrderLine>) : double
+        + getCarrierName() : String
+    }
+
+    class WaterTransport {
+        - RATE : double = 0.05
+        - MINIMUM : double = 150.0
+        + calculateTransportCost(lines : List<OrderLine>) : double
+        + getCarrierName() : String
+    }
+
+    ' ── Facade ──────────────────────────────
+    class TimberCompany {
+        - users : List<User>
+        - allJobs : List<ProductionJob>
+        - logger : OperationsLogger
+        - nextUserId : int
+        - nextJobId : int
+        - nextProductId : int
+        + login(username : String, password : String) : User
+        + registerWorker(username, password, fullName, crewCode) : ForestWorker
+        + registerMill(username, password, fullName, location) : Mill
+        + searchProducts(keyword, category, maxPrice) : List<TimberProduct>
+        + placeJob(worker, cutting, transport) : ProductionJob
+        + findJobById(jobId : int) : ProductionJob
+        + findProductById(productId : int) : TimberProduct
+        + getNextProductId() : int
+    }
+}
+
+' ─────────────────────────────────────────────
+' INHERITANCE
+' ─────────────────────────────────────────────
+User          <|-- ForestWorker
+User          <|-- Mill
+User          <|-- Admin
+
+TimberProduct <|-- RawLog
+TimberProduct <|-- ProcessedLumber
+TimberProduct <|-- EngineeredPanel
+
+CuttingStrategy   <|.. SelectiveCutting
+CuttingStrategy   <|.. ClearCutting
+CuttingStrategy   <|.. SanitationCutting
+
+TransportStrategy <|.. TruckTransport
+TransportStrategy <|.. RailTransport
+TransportStrategy <|.. WaterTransport
+
+JobObserver <|.. OperationsLogger
+JobObserver <|.. SMSNotification
+
+' ─────────────────────────────────────────────
+' ASSOCIATIONS
+' ─────────────────────────────────────────────
+TimberCompany "1" o-- "many" User             : manages
+TimberCompany "1" o-- "many" ProductionJob    : tracks
+TimberCompany "1" --> "1"   OperationsLogger  : uses
+
+Mill          "1" *-- "1"   Catalogue         : owns
+Catalogue     "1" o-- "many" TimberProduct    : contains
+
+ForestWorker  "1" o-- "many" OrderLine        : requestList
+ForestWorker  "1" o-- "many" ProductionJob    : jobHistory
+
+ProductionJob "1" *-- "many" OrderLine        : lines
+ProductionJob "1" --> "1"   JobStatus         : status
+ProductionJob "1" --> "1"   CuttingStrategy   : uses
+ProductionJob "1" --> "1"   TransportStrategy : uses
+ProductionJob "1" o-- "many" JobObserver      : observers
+
+OrderLine     "1" --> "1"   TimberProduct     : references
+
+@enduml
